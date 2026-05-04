@@ -1,0 +1,105 @@
+name: FP1000
+model_type: PhaseRetrievalModel
+num_gpu: 1
+manual_seed: 10
+
+datasets:
+  train:
+    name: FP672-train
+    type: PairedFringeDataset
+
+    dataroot_gt: /home/oem/FP1000/train
+    dataroot_lq: /home/oem/FP1000/train
+    io_backend:
+      type: disk
+
+    # data loader
+    use_shuffle: true
+    num_worker_per_gpu: 4
+    batch_size_per_gpu: 1
+    dataset_enlarge_ratio: 1
+    prefetch_mode: ~
+
+  val:
+    name: FP1000-validation
+    type: PairedFringeDatasetTest
+
+    dataroot_gt: /home/oem/FP1000/val
+    dataroot_lq: /home/oem/FP1000/val
+    io_backend:
+      type: disk
+
+# network structures
+network_g:
+  type: S3PR_GAPR
+  dim: 48
+  num_blocks: [1,2,2]
+  num_refinement_blocks: 2
+  heads: [2,4,8]
+  ffn_expansion_factor: 2
+  splits: [4,2,1]
+
+
+# path
+path:
+  pretrain_network_g: ~
+  strict_load_g: false
+  resume_state: ~
+
+# training settings
+train:
+  optim_g:
+    type: AdamW
+    lr: !!float 1e-3
+    weight_decay: !!float 0
+    betas: [0.9, 0.99]
+
+  scheduler:
+    type: TrueCosineAnnealingLR
+    T_max: 200000
+    eta_min: !!float 1e-7
+
+  total_iter: 100000
+  warmup_iter: -1
+  mixup: false
+
+
+  # losses
+  pixel_opt:
+    type: MSELoss
+    loss_weight: 1.
+    reduction: mean
+
+  freq_opt:
+    type: FFTLoss
+    loss_weight: 0.02
+    reduction: mean
+
+# validation settings
+val:
+  val_freq: !!float 1000
+  save_img: false
+  trans_num: 1
+  max_minibatch: 1
+
+  metrics:
+    RMSE:
+      type: calculate_phase_rmse
+      frequency: 48
+
+logger:
+# logging settings
+  print_freq: 1000
+  save_checkpoint_freq: !!float 1000
+  use_tb_logger: true
+  wandb:
+    project: ~
+    resume_id: ~
+
+# dist training settings
+dist: false
+dist_params:
+  backend: nccl
+  port: 29500
+
+
